@@ -27,7 +27,8 @@ const SECTIONS = [
 ]
 
 const FILTERS = [
-  ["all", "visible"],
+  ["all", "all"],
+  ["visible", "visible"],
   ["featured", "featured"],
   ["hidden", "hidden"],
   ["low", "lowStock"],
@@ -78,6 +79,7 @@ export default function Products() {
 
   const matchers = {
     all: () => true,
+    visible: (product) => product.status === "active",
     featured: (product) => (product.sections || []).includes("featured"),
     hidden: (product) => product.status === "hidden",
     low: (product) => product.stock <= db.settings.lowStock,
