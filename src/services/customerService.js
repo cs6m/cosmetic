@@ -133,15 +133,14 @@ export async function upsertMyCustomer(user, form = {}) {
 // ---- orders (own records only; RLS enforces it) ------------------------------
 export async function placeOrder(order) {
   const spec = entry("orders")
-  let row = spec.toRow(order)
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const { data, error } = await supabase.from("orders").insert(row).select("*").single()
-    if (!error) return spec.fromRow(data)
-    if (error.code !== "23505") throw error
-    const current = Number(String(row.id).replace(/\D/g, "")) || 0
-    row = { ...row, id: `GL-${String(current + 1).padStart(3, "0")}` }
-  }
-  throw new Error("Could not allocate an order number")
+  const row = spec.toRow(order)
+  const { data, error } = await supabase.rpc("place_order_idempotent", {
+    p_request_id: order.requestId,
+    p_items: row.items,
+    p_customer: row.customer,
+  }).single()
+  if (error) throw error
+  return spec.fromRow(data)
 }
 
 export async function listMyOrders() {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { SlidersHorizontal } from "lucide-react"
 import { governorateLabel } from "../../checkout"
 import { advanceOrder, money, textOf } from "../../data/adminDb"
@@ -69,6 +69,7 @@ export default function Orders() {
     document.getElementById(`order-${focus}`)?.scrollIntoView({ behavior: "smooth", block: "center" })
   }, [focus, tab, query])
   const [pendingAction, setPendingAction] = useState(null)
+  const actionLock = useRef(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const activeFilters = [range !== "all", minPrice !== "", maxPrice !== "", governorate !== ""].filter(Boolean).length
 
@@ -90,8 +91,13 @@ export default function Orders() {
     })
   }, [db, tab, query, range, minPrice, maxPrice, governorate])
 
-  const run = (orderId, action, returnReason) => {
-    const result = advanceOrder(orderId, action, { returnReason })
+  const run = async (orderId, action, returnReason) => {
+    if (actionLock.current) return
+    actionLock.current = true
+    let result
+    try { result = await advanceOrder(orderId, action, { returnReason }) }
+    catch { result = { ok: false, reason: "sync" } }
+    finally { actionLock.current = false }
     if (!result.ok) notify(explain(t, result))
     else notify(t("saved"))
     setPendingAction(null)

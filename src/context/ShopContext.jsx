@@ -108,6 +108,7 @@ export function ShopProvider({ children }) {
   const [deliveryProfile, setDeliveryProfile] = useState(null)
   const [authIntent, setAuthIntent] = useState("")
   const sessionUserRef = useRef(null)
+  const checkoutRequestRef = useRef(null)
   const [wishlist, setWishlist] = useState(["vitamin-c-serum"])
   const [cartOpen, setCartOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -587,6 +588,11 @@ export function ShopProvider({ children }) {
   }
 
   const requestCheckout = () => {
+    if (!sessionUserRef.current) {
+      setAuthIntent("checkout")
+      navigate("account")
+      return
+    }
     navigate("checkout")
   }
 
@@ -596,6 +602,10 @@ export function ShopProvider({ children }) {
       return { ok: false, reason: "config" }
     }
     if (!cartCount) return { ok: false, reason: "empty" }
+    if (!sessionUserRef.current) {
+      requestCheckout()
+      return { ok: false, reason: "auth" }
+    }
     if (sessionUserRef.current) {
       try {
         const mine = await getMyCustomer(sessionUserRef.current.id)
@@ -635,7 +645,22 @@ export function ShopProvider({ children }) {
       total,
     }
     try {
-      const saved = await recordStorefrontOrder(order)
+      // Keep the same key for a retry of the same checkout, including after a reload.
+      // Only store an opaque hash and UUID, not the delivery details.
+      const fingerprint = JSON.stringify([buyerId, order.items, order.customer])
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint))
+      const signature = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("")
+      let requestId = checkoutRequestRef.current?.signature === signature
+        ? checkoutRequestRef.current.requestId : crypto.randomUUID()
+      try {
+        const previous = JSON.parse(sessionStorage.getItem("glowora-checkout-request") || "null")
+        if (previous?.signature === signature && previous?.requestId) requestId = previous.requestId
+        sessionStorage.setItem("glowora-checkout-request", JSON.stringify({ signature, requestId }))
+      } catch { /* checkout still works when storage is unavailable */ }
+      checkoutRequestRef.current = { signature, requestId }
+      const saved = await recordStorefrontOrder({ ...order, requestId })
+      checkoutRequestRef.current = null
+      try { sessionStorage.removeItem("glowora-checkout-request") } catch { /* optional */ }
       if (sessionUserRef.current) {
         getMyCustomer(sessionUserRef.current.id).then(setDeliveryProfile).catch(() => {})
       }

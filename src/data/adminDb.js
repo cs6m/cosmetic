@@ -8,6 +8,7 @@ import {
   changeOwnPassword,
   ensureSession,
   getSyncRole,
+  hydrate,
   isStaffSession,
   pushChanges,
   rememberPassword,
@@ -1259,7 +1260,7 @@ const FLOW = {
   returned: {},
 }
 
-export function advanceOrder(orderId, action, extra = {}) {
+export async function advanceOrder(orderId, action, extra = {}) {
   const db = ensure()
   const user = actor(db)
   if (!allowed(user, "orders")) return { ok: false, reason: "forbidden" }
@@ -1268,6 +1269,22 @@ export function advanceOrder(orderId, action, extra = {}) {
   if (!order || !status) return { ok: false, reason: "illegal" }
   const returnReason = status === "returned" ? cleanText(extra.returnReason, 500) : order.returnReason || ""
   if (status === "returned" && returnReason.length < 2) return { ok: false, reason: "return-reason" }
+
+  // In the live app, one database transaction applies inventory, status and audit.
+  // Never commit a second product-stock update from the browser.
+  if (syncEnabled) {
+    const { error } = await requireSupabase().rpc("advance_order_atomic", {
+      p_order_id: orderId,
+      p_action: action,
+      p_return_reason: returnReason,
+    }).single()
+    if (error) {
+      console.error(error)
+      return { ok: false, reason: /INSUFFICIENT_STOCK/.test(error.message) ? "stock" : "sync" }
+    }
+    await hydrate().catch((error) => console.error(error))
+    return { ok: true, status }
+  }
 
   let products = db.products
   if (status === "delivered" && !order.inventoryApplied) {
