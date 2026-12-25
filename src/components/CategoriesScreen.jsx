@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react"
 import { labelCategory, useStorefront } from "../data/adminDb"
 import { useShop } from "../context/ShopContext"
 import { useLang } from "../i18n"
+import { SmartImage } from "../lib/media"
 
 export default function CategoriesScreen() {
   const { openCategory, language } = useShop()
@@ -22,10 +23,11 @@ export default function CategoriesScreen() {
               onClick={() => openCategory(category.id)}
               className="group relative h-36 overflow-hidden rounded-[24px] text-left"
             >
-              <img
+              <SmartImage
                 src={category.image}
                 alt=""
-                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                sizes="(max-width: 430px) 100vw, 400px"
+                className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none"
               />
               <span className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/20 to-transparent" />
               <span className="absolute inset-y-0 left-0 flex flex-col justify-end p-4 text-white">

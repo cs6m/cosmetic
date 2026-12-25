@@ -33,7 +33,7 @@ export default function BottomNav() {
               }}
                 aria-current={active ? "page" : undefined}
                 className={`flex w-full flex-col items-center gap-1 py-1 text-[11px] transition ${
-                  active ? "text-espresso" : "text-muted hover:text-cocoa"
+                  active ? "text-espresso" : "text-cocoa hover:text-espresso"
                 }`}
               >
                 <span

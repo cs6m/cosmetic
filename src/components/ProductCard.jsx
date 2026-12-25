@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Check, Heart, ShoppingBag } from "lucide-react"
 import { useShop } from "../context/ShopContext"
 import { PriceTag, ProductBadges } from "./ui"
+import { SmartImage } from "../lib/media"
 
 export default function ProductCard({ product }) {
   const { openProduct, addToCart, toggleWish, wishlist } = useShop()
@@ -19,10 +20,11 @@ export default function ProductCard({ product }) {
     <article className="group rounded-2xl bg-ivory p-2.5 shadow-[0_10px_28px_rgba(74,48,40,0.06)] ring-1 ring-black/[0.03] transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(74,48,40,0.1)]">
       <div className="relative aspect-square overflow-hidden rounded-xl bg-sand">
         <button type="button" aria-label={`View ${product.name}`} onClick={() => openProduct(product.id)} className="block h-full w-full">
-          <img
+          <SmartImage
             src={product.images[0]}
             alt={product.name}
-            className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            sizes="(max-width: 430px) 46vw, 200px"
+            className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none"
           />
         </button>
         <div className="pointer-events-none absolute left-2 top-2">

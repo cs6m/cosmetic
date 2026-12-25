@@ -4,6 +4,7 @@ import { labelCategory, labelSub, textOf, useStorefront } from "../data/adminDb"
 import { useShop } from "../context/ShopContext"
 import { useLang } from "../i18n"
 import { BenefitIcon, PriceTag, ProductBadges } from "./ui"
+import { SmartImage } from "../lib/media"
 
 export default function ProductDetail() {
   const { activeProduct: product, goBack, addToCart, notify, origin, categories, subcategories, language } = useShop()
@@ -110,27 +111,33 @@ export default function ProductDetail() {
           }}
         >
           {product.images.map((src, index) => (
-            <img
+            <SmartImage
               key={`${src}-${index}`}
               src={src}
               alt={index === slide ? product.name : ""}
+              priority={index === 0}
               draggable={false}
               className="pointer-events-none h-full w-full shrink-0 select-none object-cover"
             />
           ))}
         </div>
         {product.images.length > 1 && (
-          <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+          <div className="absolute bottom-1 left-0 right-0 flex justify-center gap-0">
             {product.images.map((image, index) => (
               <button
                 key={`${image}-${index}`}
                 type="button"
                 aria-label={`Show image ${index + 1}`}
+                aria-current={index === slide ? "true" : undefined}
                 onClick={() => setSlide(index)}
-                className={`h-1.5 rounded-full transition-all ${
-                  index === slide ? "w-5 bg-espresso" : "w-1.5 bg-white/80"
-                }`}
-              />
+                className="grid h-11 w-11 place-items-center"
+              >
+                <span
+                  className={`h-1.5 rounded-full transition-all motion-reduce:transition-none ${
+                    index === slide ? "w-5 bg-espresso" : "w-1.5 bg-white/80"
+                  }`}
+                />
+              </button>
             ))}
           </div>
         )}

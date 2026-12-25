@@ -154,7 +154,7 @@ export default function AdminApp() {
 
   return (
     <AdminContext.Provider value={value}>
-      <div dir={language === "ar" ? "rtl" : "ltr"} className={`min-h-dvh bg-[#100e0c] text-[#f6f1eb] ${language === "ar" ? "font-[Cairo,sans-serif]" : ""}`}>
+      <div dir={language === "ar" ? "rtl" : "ltr"} className={`min-h-dvh bg-[#100e0c] text-[#f6f1eb] ${language === "ar" ? "font-arabic" : ""}`}>
         <div className="mx-auto flex min-h-dvh max-w-[1500px]">
           <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-e border-[#2c241f] px-4 py-5 lg:flex">
             <Brand />
@@ -287,7 +287,7 @@ function Login({ language, t, onLanguage, onSuccess, onLeave }) {
   }
 
   return (
-    <div dir={language === "ar" ? "rtl" : "ltr"} className={`flex min-h-dvh items-center justify-center bg-[#100e0c] px-4 text-[#f6f1eb] ${language === "ar" ? "font-[Cairo,sans-serif]" : ""}`}>
+    <div dir={language === "ar" ? "rtl" : "ltr"} className={`flex min-h-dvh items-center justify-center bg-[#100e0c] px-4 text-[#f6f1eb] ${language === "ar" ? "font-arabic" : ""}`}>
       <form onSubmit={submit} className="w-full max-w-md rounded-[28px] border border-[#3a2d26] bg-[#1b1613] p-6 shadow-2xl">
         <div className="mb-5 flex items-center justify-between">
           <Brand />

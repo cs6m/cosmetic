@@ -790,19 +790,11 @@ function remoteShell() {
   const db = buildSeed()
   return {
     ...db,
-    products: [],
     orders: [],
-    customers: [],
+    customers: db.customers.filter((item) => item.id === "guest-store"),
     reviews: [],
     orderNotes: [],
     pageVisits: [],
-    banners: [],
-    brands: [],
-    categories: [],
-    subcategories: {},
-    badges: [],
-    faqs: [],
-    socials: [],
     team: [],
     audit: [],
   }

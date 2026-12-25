@@ -35,6 +35,10 @@ const memberPasswords = new Map()
 
 export const syncEnabled = isSupabaseConfigured
 
+export function isRemoteReady() {
+  return !syncEnabled || remoteReady
+}
+
 // Resolves once anonymous (or staff) auth is up and the first database read has replaced
 // whatever was on screen. Order placement waits for this so it never writes only to this browser.
 export function waitForRemote() {

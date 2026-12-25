@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { ArrowRight, BadgeCheck, Heart, Leaf } from "lucide-react"
 import { cmsText, labelCategory, productsForSection, textOf, useStorefront } from "../data/adminDb"
+import { isRemoteReady, syncEnabled } from "../data/supabaseSync"
 import { useShop } from "../context/ShopContext"
 import { useLang } from "../i18n"
 import ProductCard from "./ProductCard"
+import { optimizedBackground, SmartImage } from "../lib/media"
 
 
 const trust = [
@@ -108,15 +110,28 @@ function BannerCarousel({ banners, language, openCategory, openProduct }) {
       }}
     >
       {banners.map((banner, itemIndex) => (
-        <div key={banner.id} className={`absolute inset-0 transition-transform duration-700 ease-in-out ${place(itemIndex)}`}>
+        <div
+          key={banner.id}
+          inert={itemIndex === index ? undefined : true}
+          className={`absolute inset-0 transition-transform duration-700 ease-in-out motion-reduce:transition-none ${place(itemIndex)}`}
+        >
           {banner.image ? (
-            <img src={banner.image} alt="" className="absolute inset-0 h-full w-full object-cover object-[center_20%]" />
+            <SmartImage
+              src={banner.image}
+              alt=""
+              priority={itemIndex === 0}
+              className="absolute inset-0 h-full w-full object-cover object-[center_20%]"
+            />
           ) : (
             <div className="absolute inset-0 bg-[#3c2a26]" />
           )}
           <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/45 to-black/75" />
           <div className="relative z-10 flex min-h-[440px] flex-col px-6 pb-24 pt-8 text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
-            <h1 className="max-w-[12ch] font-serif text-[46px] font-medium leading-[0.98] tracking-[-0.03em]">{textOf(banner, language, "title")}</h1>
+            {itemIndex === index ? (
+              <h1 className="max-w-[12ch] font-serif text-[46px] font-medium leading-[0.98] tracking-[-0.03em]">{textOf(banner, language, "title")}</h1>
+            ) : (
+              <p className="max-w-[12ch] font-serif text-[46px] font-medium leading-[0.98] tracking-[-0.03em]">{textOf(banner, language, "title")}</p>
+            )}
             <p className="mt-4 max-w-[24ch] text-sm leading-relaxed text-white/85">{textOf(banner, language, "text")}</p>
             {textOf(banner, language, "button") && (
               <button type="button" onClick={() => openBanner(banner.link, { openCategory, openProduct })} className="mt-auto inline-flex w-fit items-center gap-2 rounded-full bg-[#3c2a26]/85 px-5 py-3 text-sm text-white shadow-lg backdrop-blur-sm transition hover:bg-[#2d201c]">
@@ -127,9 +142,18 @@ function BannerCarousel({ banners, language, openCategory, openProduct }) {
         </div>
       ))}
       {banners.length > 1 && (
-        <div className="absolute bottom-16 z-10 flex w-full justify-center gap-1.5">
+        <div className="absolute bottom-14 z-10 flex w-full justify-center gap-1">
           {banners.map((banner, itemIndex) => (
-            <button key={banner.id} type="button" aria-label={textOf(banner, language, "title")} onClick={() => setIndex(itemIndex)} className={`h-1.5 rounded-full ${itemIndex === index ? "w-5 bg-white" : "w-1.5 bg-white/60"}`} />
+            <button
+              key={banner.id}
+              type="button"
+              aria-label={textOf(banner, language, "title")}
+              aria-current={itemIndex === index ? "true" : undefined}
+              onClick={() => setIndex(itemIndex)}
+              className="grid h-11 w-11 place-items-center"
+            >
+              <span className={`h-1.5 rounded-full ${itemIndex === index ? "w-5 bg-white" : "w-1.5 bg-white/60"}`} />
+            </button>
           ))}
         </div>
       )}
@@ -141,6 +165,7 @@ export default function HomeScreen() {
   const { openCategory, openOffer, openProduct, navigate, language, catalogProducts: products } = useShop()
   const { categories, settings, cms, banners } = useStorefront()
   const t = useLang()
+  const catalogPending = syncEnabled && products.length === 0 && !isRemoteReady()
   const picks = productsForSection(products, "featured").slice(0, 8)
   const shelves = offerProducts(products)
   const copyOf = (id) => textOf(settings.offers?.[id], language, "title")
@@ -179,10 +204,11 @@ export default function HomeScreen() {
               onClick={() => openCategory(category.id)}
               className="group relative aspect-[3/4] overflow-hidden rounded-xl text-left"
             >
-              <img
+              <SmartImage
                 src={category.image}
                 alt=""
-                className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                sizes="(max-width: 430px) 33vw, 140px"
+                className="h-full w-full object-cover transition duration-700 group-hover:scale-105 motion-reduce:transition-none"
               />
               <span className="absolute inset-x-1.5 bottom-2 flex min-w-0 items-center justify-between gap-1 rounded-full bg-white/92 px-2.5 py-1.5 text-[11px] font-medium text-espresso shadow-sm">
                 <span className="truncate">{labelCategory(category, language)}</span>
@@ -194,14 +220,19 @@ export default function HomeScreen() {
       </section>
 
       {offers.map((offer) => (
-        <OfferShelf key={offer.id} offer={offer} items={shelves[offer.id]} onViewAll={() => openOffer(offer.id)} />
+        <OfferShelf key={offer.id} offer={offer} items={shelves[offer.id]} pending={catalogPending} onViewAll={() => openOffer(offer.id)} />
       ))}
 
       <section id="featured" className="scroll-mt-4 overflow-hidden rounded-3xl bg-[#f8f1ea] px-4 py-6">
         {featuredKicker && <p className="mb-1 text-[11px] uppercase tracking-[0.16em] text-cocoa/80">{featuredKicker}</p>}
         <SectionTitle title={featuredTitle} action={t("viewAll")} onAction={() => openOffer("featured")} />
         {featuredText && <p className="mt-2 max-w-[36ch] text-sm leading-relaxed text-muted">{featuredText}</p>}
-        {picks.length === 0 ? (
+        {catalogPending ? (
+          <div className="mt-4 grid min-h-[280px] grid-cols-2 gap-3" aria-hidden="true">
+            <div className="aspect-square rounded-2xl bg-sand/70" />
+            <div className="aspect-square rounded-2xl bg-sand/70" />
+          </div>
+        ) : picks.length === 0 ? (
           <p className="mt-4 text-sm text-muted">{t("featuredEmpty")}</p>
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -215,7 +246,7 @@ export default function HomeScreen() {
   )
 }
 
-function OfferShelf({ offer, items, onViewAll }) {
+function OfferShelf({ offer, items, pending, onViewAll }) {
   const t = useLang()
   const { language } = useShop()
   const { settings } = useStorefront()
@@ -224,7 +255,7 @@ function OfferShelf({ offer, items, onViewAll }) {
     <section id={offer.id} className={`scroll-mt-4 overflow-hidden rounded-3xl ${offer.sectionBg}`}>
       <div
         className={`relative flex min-h-[168px] w-full flex-col justify-center overflow-hidden px-5 py-5 ${custom.image ? "text-ivory" : offer.tone}`}
-        style={custom.image ? { backgroundImage: `linear-gradient(rgba(20,12,10,0.45), rgba(20,12,10,0.55)), url(${custom.image})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
+        style={custom.image ? { backgroundImage: `linear-gradient(rgba(20,12,10,0.45), rgba(20,12,10,0.55)), url(${optimizedBackground(custom.image)})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
       >
         <p className={`text-[11px] uppercase tracking-[0.16em] ${custom.image ? "text-white/75" : offer.kickerTone}`}>{textOf(custom, language, "kicker")}</p>
         <h2 className="mt-1 font-serif text-[28px] leading-[1.05]">{textOf(custom, language, "title")}</h2>
@@ -241,7 +272,9 @@ function OfferShelf({ offer, items, onViewAll }) {
         id={`${offer.id}-products`}
         className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-5 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {items.map((product) => (
+        {pending ? (
+          <div className="h-[280px] w-[68%] shrink-0 rounded-2xl bg-white/40" aria-hidden="true" />
+        ) : items.map((product) => (
           <div key={product.id} className="w-[68%] shrink-0 snap-start">
             <ProductCard product={product} />
           </div>

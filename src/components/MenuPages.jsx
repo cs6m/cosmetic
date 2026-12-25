@@ -210,7 +210,7 @@ export function HelpScreen() {
 
 function Page({ title, text, children }) {
   return (
-    <div dir="rtl" className="px-4 pb-6 pt-5 font-[Cairo,sans-serif]">
+    <div dir="rtl" className="px-4 pb-6 pt-5 font-arabic">
       <h1 className="text-[32px] font-semibold leading-none text-ink">{title}</h1>
       <p className="mt-2 text-sm text-muted">{text}</p>
       {children}
