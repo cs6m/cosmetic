@@ -31,6 +31,7 @@ export default function CheckoutScreen() {
   const [formError, setFormError] = useState("")
   const [sending, setSending] = useState(false)
   const formRef = useRef(null)
+  const submitLock = useRef(false)
 
   useEffect(() => {
     if (!authUser || !deliveryProfile) return
@@ -80,6 +81,7 @@ export default function CheckoutScreen() {
 
   const submit = async (event) => {
     event.preventDefault()
+    if (submitLock.current) return
     const next = checkoutErrors(form, governorates)
     setErrors(next)
     if (Object.keys(next).length) {
@@ -87,9 +89,17 @@ export default function CheckoutScreen() {
       return
     }
     setFormError("")
+    submitLock.current = true
     setSending(true)
-    const result = await placeOrder(cleanCheckout(form))
-    setSending(false)
+    let result
+    try {
+      result = await placeOrder(cleanCheckout(form))
+    } catch {
+      result = { ok: false, reason: "sync" }
+    } finally {
+      submitLock.current = false
+      setSending(false)
+    }
     if (!result?.ok) {
       setFormError(result.reason === "banned" ? t("accountRestricted") : customerMessage(language))
       return
