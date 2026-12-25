@@ -55,8 +55,17 @@ function canOpen(page, can) {
 
 export default function AdminApp() {
   const db = useDb()
-  const [authed, setAuthed] = useState(() => Boolean(sessionUser(db)))
-  const user = authed ? sessionUser(db) : null
+  const [, refreshSession] = useState(0)
+  // Remote profiles hydrate asynchronously. Derive login state from the current
+  // verified identity instead of freezing the initial empty team's state.
+  const user = sessionUser(db)
+  const sessionChanged = () => refreshSession((tick) => tick + 1)
+  useEffect(() => {
+    const timer = window.setInterval(() => refreshSession((tick) => tick + 1), 30_000)
+    const onFocus = () => refreshSession((tick) => tick + 1)
+    window.addEventListener("focus", onFocus)
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", onFocus) }
+  }, [])
   const [language, setLanguage] = useState(() => {
     try {
       return localStorage.getItem("glowora-admin-lang") === "en" ? "en" : "ar"
@@ -132,7 +141,7 @@ export default function AdminApp() {
         language={language}
         t={t}
         onLanguage={toggleLanguage}
-        onSuccess={() => setAuthed(true)}
+        onSuccess={() => sessionChanged()}
         onLeave={leave}
       />
     )
@@ -159,7 +168,7 @@ export default function AdminApp() {
           <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-e border-[#2c241f] px-4 py-5 lg:flex">
             <Brand />
             <Nav items={visibleNav} current={page} open={open} t={t} />
-            <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); setAuthed(false) }} />
+            <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); sessionChanged() }} />
           </aside>
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[#2c241f] bg-[#100e0c]/95 px-4 py-3 backdrop-blur">
@@ -173,7 +182,7 @@ export default function AdminApp() {
               <button type="button" onClick={toggleLanguage} className="rounded-full border border-[#3a2d26] px-3 py-1.5 text-xs text-[#e7d3c4]">
                 {t("language")}
               </button>
-              <button type="button" className="hidden text-xs text-[#b5a194] sm:inline" onClick={() => { logout(); setAuthed(false) }}>
+              <button type="button" className="hidden text-xs text-[#b5a194] sm:inline" onClick={() => { logout(); sessionChanged() }}>
                 {t("signOut")}
               </button>
             </header>
@@ -195,7 +204,7 @@ export default function AdminApp() {
                 </button>
               </div>
               <Nav items={visibleNav} current={page} open={open} t={t} />
-              <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); setAuthed(false); setNavOpen(false) }} />
+              <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); sessionChanged(); setNavOpen(false) }} />
             </aside>
           </div>
         )}

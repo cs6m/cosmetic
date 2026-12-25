@@ -8,6 +8,7 @@ import {
   changeOwnPassword,
   ensureSession,
   getSyncRole,
+  getUserId,
   hydrate,
   isStaffSession,
   pushChanges,
@@ -1124,6 +1125,8 @@ export function readSession() {
 export function sessionUser(db = ensure()) {
   const session = readSession()
   if (!session) return null
+  // A stored UI marker is not authentication: require the verified Supabase identity.
+  if (syncEnabled && (!getSyncRole() || getUserId() !== session.proof)) return null
   const user = db.team.find((item) => item.email === session.email && item.active)
   if (!user) return null
   if (syncEnabled ? user.id !== session.proof : user.passwordHash !== session.proof) return null
