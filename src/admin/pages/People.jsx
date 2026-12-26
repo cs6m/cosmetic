@@ -1,3 +1,4 @@
+import { demoKey, demoMode } from "../../lib/demoMode"
 import { useState } from "react"
 import { Plus } from "lucide-react"
 import { customerStats, deleteCustomer, hashPassword, money, ordersForCustomer, PERMISSIONS, removeMember, saveCustomer, saveMember, setCustomerBan } from "../../data/adminDb"
@@ -27,7 +28,7 @@ export default function People() {
 
   const saveTeam = async () => {
     let passwordHash = member.passwordHash
-    if (member.password) passwordHash = await hashPassword(member.password)
+    if (!demoMode && member.password) passwordHash = await hashPassword(member.password)
     const result = saveMember({ ...member, passwordHash, active: member.active !== false }, member.id || null)
     if (!result.ok) {
       setError(explain(t, result))
@@ -266,9 +267,9 @@ export default function People() {
               <input type="checkbox" checked={member.active !== false} onChange={(event) => setMember({ ...member, active: event.target.checked })} />
               {t("activeUser")}
             </label>
-            <Field label={t("newPassword")}>
+            {!demoMode && <Field label={t("newPassword")}>
               <TextInput type="password" value={member.password || ""} placeholder={member.id ? t("resetHint") : t("passwordRule")} onChange={(event) => setMember({ ...member, password: event.target.value })} />
-            </Field>
+            </Field>}
             {member.role === "admin" ? (
               <p className="text-sm text-[#e4c99a]">{t("fullAccess")}</p>
             ) : (
@@ -312,7 +313,7 @@ function CustomerHistory({ customerId, db, t, language, open }) {
   const spent = orders.filter((order) => order.status !== "returned").reduce((sum, order) => sum + Number(order.total || 0), 0)
   const show = (orderId) => {
     try {
-      sessionStorage.setItem("glowora-focus-order", orderId)
+      sessionStorage.setItem(demoKey("glowora-focus-order"), orderId)
     } catch {
       /* orders page still opens */
     }

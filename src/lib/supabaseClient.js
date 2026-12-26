@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js"
+import { demoMode } from "./demoMode"
 
 function readEnv(name) {
   return String(import.meta.env[name] || "").trim()
@@ -32,7 +33,8 @@ function classifyEnv() {
   return { url, anonKey, error: null, configured: true }
 }
 
-const env = classifyEnv()
+// Deliberately never instantiate the live client in the isolated demo document.
+const env = demoMode ? { url: "", anonKey: "", error: null, configured: false } : classifyEnv()
 
 // Both variables must be real values. A partial or placeholder config is an error, not a
 // silent switch back to the local demo. Only a completely unset pair keeps the offline demo.

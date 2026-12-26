@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { ShopProvider, useShop } from "./context/ShopContext"
+import { demoMode } from "./lib/demoMode"
 import { trackStorefrontVisit } from "./lib/visitTracker"
 import BottomNav from "./components/BottomNav"
 import Header from "./components/Header"
@@ -21,7 +22,7 @@ const ProductDetail = lazy(() => import("./components/ProductDetail"))
 const WishlistScreen = lazy(() => import("./components/WishlistScreen"))
 
 function isAdminRoute() {
-  return window.location.hash.startsWith("#/admin")
+  return demoMode || window.location.hash.startsWith("#/admin")
 }
 
 function ScreenFallback() {

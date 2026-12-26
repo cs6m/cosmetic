@@ -1,3 +1,4 @@
+import { demoKey } from "../../lib/demoMode"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { SlidersHorizontal } from "lucide-react"
 import { governorateLabel } from "../../checkout"
@@ -53,8 +54,8 @@ export default function Orders() {
   useEffect(() => {
     let id = ""
     try {
-      id = sessionStorage.getItem("glowora-focus-order") || ""
-      if (id) sessionStorage.removeItem("glowora-focus-order")
+      id = sessionStorage.getItem(demoKey("glowora-focus-order")) || ""
+      if (id) sessionStorage.removeItem(demoKey("glowora-focus-order"))
     } catch {
       id = ""
     }

@@ -1,3 +1,4 @@
+import { demoKey } from "../../lib/demoMode"
 import { money } from "../../data/adminDb"
 import { useAdmin } from "../context"
 import { formatWhen, GhostButton, PageHead, Panel } from "../ui"
@@ -8,7 +9,7 @@ export default function Reviews() {
 
   const openOrder = (orderId) => {
     try {
-      sessionStorage.setItem("glowora-focus-order", orderId)
+      sessionStorage.setItem(demoKey("glowora-focus-order"), orderId)
     } catch {
       /* the orders page still opens */
     }

@@ -1,3 +1,4 @@
+import { demoMode } from "../../lib/demoMode"
 import { useState } from "react"
 import { changePassword, money, saveSettings } from "../../data/adminDb"
 import { normalizeGovernorates } from "../../checkout"
@@ -154,7 +155,7 @@ export default function Settings() {
         <PrimaryButton onClick={save}>{t("saveSettings")}</PrimaryButton>
       </div>
 
-      <Panel className="grid gap-3 p-4 sm:grid-cols-2">
+      {!demoMode && <Panel className="grid gap-3 p-4 sm:grid-cols-2">
         <h2 className="font-serif text-2xl sm:col-span-2">{t("changePassword")}</h2>
         <Field label={t("currentPassword")}>
           <TextInput type="password" value={passwords.current} onChange={(event) => setPasswords({ ...passwords, current: event.target.value })} />
@@ -166,7 +167,7 @@ export default function Settings() {
         <div className="sm:col-span-2">
           <PrimaryButton onClick={updatePassword}>{t("changePassword")}</PrimaryButton>
         </div>
-      </Panel>
+      </Panel>}
     </div>
   )
 }

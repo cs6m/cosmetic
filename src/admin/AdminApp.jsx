@@ -13,7 +13,8 @@ import {
   Users,
   X,
 } from "lucide-react"
-import { login, logout, permissionsOf, sessionUser, useDb } from "../data/adminDb"
+import { demoMode, demoKey, enterAdminDemo, leaveAdminDemo } from "../lib/demoMode"
+import { login, logout, permissionsOf, sessionUser, useDb, resetAdminDemo } from "../data/adminDb"
 import { supabaseConfigError } from "../lib/supabaseClient"
 import { customerMessage } from "../customerError"
 import { translate } from "./copy"
@@ -68,7 +69,7 @@ export default function AdminApp() {
   }, [])
   const [language, setLanguage] = useState(() => {
     try {
-      return localStorage.getItem("glowora-admin-lang") === "en" ? "en" : "ar"
+      return (demoMode ? sessionStorage : localStorage).getItem(demoKey("glowora-admin-lang")) === "en" ? "en" : "ar"
     } catch {
       return "ar"
     }
@@ -81,7 +82,7 @@ export default function AdminApp() {
 
   useEffect(() => {
     const previous = document.title
-    document.title = "Glowora Admin"
+    document.title = demoMode ? "Glowora Admin Demo" : "Glowora Admin"
     const sync = () => setPage(readPage())
     window.addEventListener("hashchange", sync)
     return () => {
@@ -118,7 +119,7 @@ export default function AdminApp() {
     setLanguage((current) => {
       const next = current === "ar" ? "en" : "ar"
       try {
-        localStorage.setItem("glowora-admin-lang", next)
+        (demoMode ? sessionStorage : localStorage).setItem(demoKey("glowora-admin-lang"), next)
       } catch {
         /* ignore */
       }
@@ -132,7 +133,19 @@ export default function AdminApp() {
   )
 
   const leave = () => {
+    if (demoMode) { leaveAdminDemo(true); return }
     window.location.hash = ""
+  }
+  const signOut = () => {
+    if (demoMode) { leaveAdminDemo(); return }
+    logout()
+    sessionChanged()
+    setNavOpen(false)
+  }
+  const resetDemo = () => {
+    if (!window.confirm(language === "ar" ? "إعادة البيانات التجريبية إلى حالتها الأولى؟" : "Reset all demo changes?")) return
+    if (resetAdminDemo()) window.location.reload()
+    else notify(language === "ar" ? "تعذر إعادة الضبط." : "Reset was unavailable.")
   }
 
   if (!user) {
@@ -168,7 +181,7 @@ export default function AdminApp() {
           <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-e border-[#2c241f] px-4 py-5 lg:flex">
             <Brand />
             <Nav items={visibleNav} current={page} open={open} t={t} />
-            <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); sessionChanged() }} />
+            <UserFoot user={user} t={t} onLeave={leave} onLogout={signOut} />
           </aside>
           <div className="flex min-w-0 flex-1 flex-col">
             <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-[#2c241f] bg-[#100e0c]/95 px-4 py-3 backdrop-blur">
@@ -182,10 +195,17 @@ export default function AdminApp() {
               <button type="button" onClick={toggleLanguage} className="rounded-full border border-[#3a2d26] px-3 py-1.5 text-xs text-[#e7d3c4]">
                 {t("language")}
               </button>
-              <button type="button" className="hidden text-xs text-[#b5a194] sm:inline" onClick={() => { logout(); sessionChanged() }}>
+              <button type="button" className="hidden text-xs text-[#b5a194] sm:inline" onClick={signOut}>
                 {t("signOut")}
               </button>
             </header>
+            {demoMode && <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-[#705b32] bg-[#322715] px-4 py-3 text-sm text-[#ffe3a8] lg:px-8">
+              <div><p className="font-semibold">{language === "ar" ? "الوضع التجريبي · Glowora" : "Glowora · Demo mode"}</p><p className="mt-0.5 text-xs">{language === "ar" ? "بيانات افتراضية، تغييراتك محلية فقط. لا تدخل معلومات أو كلمات مرور حقيقية." : "Sample data only. Changes stay in this tab. Do not enter real personal information or passwords."}</p></div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={resetDemo} className="rounded-xl border border-[#b69a60] px-3 py-2">{language === "ar" ? "إعادة ضبط التجربة" : "Reset demo"}</button>
+                <button type="button" onClick={signOut} className="rounded-xl bg-[#c6a15b] px-3 py-2 font-medium text-[#2a1c16]">{language === "ar" ? "خروج من التجربة" : "Exit demo"}</button>
+              </div>
+            </div>}
             <main className="admin-scroll min-w-0 flex-1 overflow-x-hidden px-4 py-5 lg:px-8">
               {allowed && View ? <View /> : <Denied t={t} />}
             </main>
@@ -204,7 +224,7 @@ export default function AdminApp() {
                 </button>
               </div>
               <Nav items={visibleNav} current={page} open={open} t={t} />
-              <UserFoot user={user} t={t} onLeave={leave} onLogout={() => { logout(); sessionChanged(); setNavOpen(false) }} />
+              <UserFoot user={user} t={t} onLeave={leave} onLogout={signOut} />
             </aside>
           </div>
         )}
@@ -332,6 +352,12 @@ function Login({ language, t, onLanguage, onSuccess, onLeave }) {
         <button type="submit" disabled={busy} className="mt-5 w-full rounded-full bg-[#c6a15b] py-3 text-sm font-medium text-[#2a1c16] disabled:opacity-60">
           {t("signIn")}
         </button>
+        <div className="mt-5 border-t border-[#3a2d26] pt-4">
+          <button type="button" onClick={enterAdminDemo} className="w-full rounded-full border border-[#c6a15b] px-4 py-3 text-sm font-medium text-[#f0d6a0] hover:bg-[#2a211c]">
+            {language === "ar" ? "جرّب لوحة التحكم" : "Try the admin demo"}
+          </button>
+          <p className="mt-2 text-center text-xs leading-relaxed text-[#b5a194]">{language === "ar" ? "تجربة مجانية بدون حساب، باستخدام بيانات افتراضية معزولة." : "No account needed. Explore with isolated sample data."}</p>
+        </div>
         <button type="button" onClick={onLeave} className="mt-4 text-xs text-[#b5a194]">
           {t("backToStore")}
         </button>

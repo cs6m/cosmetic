@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react"
+import { demoMode, demoKey } from "../lib/demoMode"
 import { ICON_NAMES } from "../icons"
 import { normalizeGovernorates } from "../checkout"
 import { MEDIA_PUBLIC_PREFIX, requireSupabase, supabaseConfigError } from "../lib/supabaseClient"
@@ -19,12 +20,13 @@ import {
 } from "./supabaseSync"
 import { getOfferProducts, brands as catalogBrands, categories as seedCategories, products as seedProducts, subcategories as seedSubs, toIqd } from "./catalog"
 
-const KEY = "glowora-admin-db"
-const SHOP_ORDERS = "glowora-orders"
-const SESSION = "glowora-admin-session"
-const CURRENCY_FLAG = "glowora-orders-currency"
+const KEY = demoKey("glowora-admin-db")
+const SHOP_ORDERS = demoKey("glowora-orders")
+const SESSION = demoKey("glowora-admin-session")
+const CURRENCY_FLAG = demoKey("glowora-orders-currency")
 // v5: prices and orders are stored in Iraqi Dinar; settings carry the 19 governorates.
 const DB_VERSION = 5
+const dataStorage = () => demoMode ? sessionStorage : localStorage
 
 export const PERMISSIONS = [
   "overview",
@@ -271,7 +273,13 @@ function stockFor(id, index) {
   return 16 + ((index * 7) % 36)
 }
 
+const DEMO_ACTOR = { id: "demo-operator", name: "Demo operator", email: "operator@example.invalid", role: "admin", active: true, permissions: [...PERMISSIONS] }
+
 function seedTeam() {
+  if (demoMode) return [
+    { id: "u-lina", name: "Demo manager", email: "manager@example.invalid", role: "admin", active: true, permissions: [...PERMISSIONS] },
+    { id: "u-omar", name: "Demo staff", email: "staff@example.invalid", role: "staff", active: true, permissions: ["overview", "orders", "products"] },
+  ]
   return [
     {
       id: "u-lina",
@@ -330,7 +338,7 @@ function seedCustomers() {
     city: "",
     registeredAt: daysAgoDate(30, 9).toISOString(),
   })
-  return customers
+  return demoMode ? customers.map((customer, index) => ({ ...customer, email: `customer${index + 1}@example.invalid`, phone: "" })) : customers
 }
 
 function daysAgoDate(days, hour) {
@@ -694,12 +702,12 @@ function orderToIqd(order) {
 // they are merged into the admin database, so no USD amounts survive anywhere.
 function convertShopOrdersOnce() {
   try {
-    if (localStorage.getItem(CURRENCY_FLAG) === "iqd") return
-    const shop = JSON.parse(localStorage.getItem(SHOP_ORDERS) || "null")
+    if (dataStorage().getItem(CURRENCY_FLAG) === "iqd") return
+    const shop = JSON.parse(dataStorage().getItem(SHOP_ORDERS) || "null")
     if (Array.isArray(shop) && shop.length) {
-      localStorage.setItem(SHOP_ORDERS, JSON.stringify(shop.map(orderToIqd)))
+      dataStorage().setItem(SHOP_ORDERS, JSON.stringify(shop.map(orderToIqd)))
     }
-    localStorage.setItem(CURRENCY_FLAG, "iqd")
+    dataStorage().setItem(CURRENCY_FLAG, "iqd")
   } catch {
     /* storage can be unavailable */
   }
@@ -781,7 +789,7 @@ function readRaw() {
   // A configured Supabase project is the only database. This browser's cache is never reloaded.
   if (syncEnabled || supabaseConfigError) return null
   try {
-    return JSON.parse(localStorage.getItem(KEY) || "null")
+    return JSON.parse(dataStorage().getItem(KEY) || "null")
   } catch {
     return null
   }
@@ -805,7 +813,7 @@ function remoteShell() {
 function pullShopOrders(db) {
   let shop = []
   try {
-    shop = JSON.parse(localStorage.getItem(SHOP_ORDERS) || "[]")
+    shop = JSON.parse(dataStorage().getItem(SHOP_ORDERS) || "[]")
   } catch {
     shop = []
   }
@@ -863,8 +871,8 @@ export function ensure() {
   }
   if (syncEnabled) {
     try {
-      localStorage.removeItem(KEY)
-      localStorage.removeItem(SHOP_ORDERS)
+      dataStorage().removeItem(KEY)
+      dataStorage().removeItem(SHOP_ORDERS)
     } catch {
       /* storage can be unavailable */
     }
@@ -895,7 +903,7 @@ function cacheable(db) {
 
 function write(next) {
   if (syncEnabled || supabaseConfigError) return
-  localStorage.setItem(KEY, JSON.stringify(cacheable(next)))
+  dataStorage().setItem(KEY, JSON.stringify(cacheable(next)))
 }
 
 function commit(next) {
@@ -941,8 +949,8 @@ function renameOrder(from, to) {
   setRemote({ ...state, orders: state.orders.map((order) => (order.id === from ? { ...order, id: to } : order)) })
   if (!syncEnabled) {
     try {
-      const list = JSON.parse(localStorage.getItem(SHOP_ORDERS) || "[]")
-      localStorage.setItem(SHOP_ORDERS, JSON.stringify(list.map((item) => (item.id === from ? { ...item, id: to } : item))))
+      const list = JSON.parse(dataStorage().getItem(SHOP_ORDERS) || "[]")
+      dataStorage().setItem(SHOP_ORDERS, JSON.stringify(list.map((item) => (item.id === from ? { ...item, id: to } : item))))
     } catch {
       /* ignore */
     }
@@ -975,6 +983,16 @@ function subscribe(callback) {
     window.removeEventListener("glowora-db", onLocal)
     window.removeEventListener("storage", onStorage)
   }
+}
+
+export function resetAdminDemo() {
+  if (!demoMode) return false
+  try {
+    for (const key of [KEY, SHOP_ORDERS, CURRENCY_FLAG, SESSION, LOCK, FAILS, demoKey("glowora-focus-order")]) sessionStorage.removeItem(key)
+  } catch { return false }
+  state = null
+  window.dispatchEvent(new CustomEvent("glowora-db"))
+  return true
 }
 
 export function useDb() {
@@ -1123,6 +1141,7 @@ export function readSession() {
 }
 
 export function sessionUser(db = ensure()) {
+  if (demoMode) return DEMO_ACTOR
   const session = readSession()
   if (!session) return null
   // A stored UI marker is not authentication: require the verified Supabase identity.
@@ -1148,10 +1167,11 @@ export async function sha256(text) {
   return [...new Uint8Array(buf)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-const LOCK = "glowora-admin-lock"
-const FAILS = "glowora-admin-fails"
+const LOCK = demoKey("glowora-admin-lock")
+const FAILS = demoKey("glowora-admin-fails")
 
 export async function login(email, password) {
+  if (demoMode) return { ok: false, reason: "demo" }
   if (supabaseConfigError) return { ok: false, reason: "config" }
   const lock = Number(sessionStorage.getItem(LOCK) || 0)
   if (Date.now() < lock) return { ok: false, reason: "locked" }
@@ -1191,6 +1211,7 @@ export async function login(email, password) {
 }
 
 export function logout() {
+  if (demoMode) return
   clearSession()
   if (syncEnabled) signOutStaff()
 }
@@ -1332,10 +1353,10 @@ export async function advanceOrder(orderId, action, extra = {}) {
 function syncShopStatus(order) {
   if (syncEnabled || supabaseConfigError) return
   try {
-    const list = JSON.parse(localStorage.getItem(SHOP_ORDERS) || "[]")
+    const list = JSON.parse(dataStorage().getItem(SHOP_ORDERS) || "[]")
     if (!Array.isArray(list)) return
     const next = list.map((item) => (item.id === order.id ? { ...item, status: order.status } : item))
-    localStorage.setItem(SHOP_ORDERS, JSON.stringify(next))
+    dataStorage().setItem(SHOP_ORDERS, JSON.stringify(next))
   } catch {
     /* ignore */
   }
@@ -1579,7 +1600,9 @@ export function saveMember(input, editingId) {
   const existing = db.team.find((item) => item.id === editingId)
   if (adminCount(db.team, editingId || "__new__", role, active) < 1) return { ok: false, reason: "last-admin" }
   let passwordHash = existing?.passwordHash
-  if (!existing) {
+  if (demoMode) {
+    passwordHash = undefined // A simulated employee never receives a real credential.
+  } else if (!existing) {
     if (!input.password || input.password.length < 8) return { ok: false, reason: "password" }
     passwordHash = input.passwordHash
   } else if (input.password) {
@@ -1634,6 +1657,7 @@ export function removeMember(id) {
 }
 
 export async function changePassword(currentPassword, nextPassword) {
+  if (demoMode) return { ok: false, reason: "demo" }
   const db = ensure()
   const user = actor(db)
   if (!user) return { ok: false, reason: "forbidden" }
